@@ -28,6 +28,32 @@ interface ApiResponse {
     data class LodgingSearch(
         val hotels: List<ApiData.LodgingSearchResult>,
     )
+
+    // Each step of the wizard's AI also returns the interaction the next step continues from.
+    @Serializable
+    data class WizardOptions(
+        val interactionId: String,
+        val options: ApiData.WizardOptions,
+    )
+
+    @Serializable
+    data class WizardFollowUp(
+        val interactionId: String,
+        val questions: List<ApiData.WizardQuestion>,
+    )
+
+    @Serializable
+    data class WizardItineraries(
+        val interactionId: String,
+        val planningLogic: String,
+        val itineraries: List<ApiData.WizardItinerary>,
+    )
+
+    @Serializable
+    data class WizardRefinement(
+        val interactionId: String,
+        val itinerary: ApiData.WizardItinerary,
+    )
 }
 
 interface ApiData {
@@ -135,5 +161,89 @@ interface ApiData {
         val userLocation: String?,
         val title: String,
         val text: String,
+    )
+
+    // The wizard's AI endpoints (travel-node's api/ai/). Dates are YYYY-MM-DD.
+    @Serializable
+    data class WizardBasicInformation(
+        val groupType: String,
+        val travelers: Int,
+        val destinations: List<String>,
+        val startDate: String,
+        val endDate: String,
+        val fixedDates: Boolean,
+    )
+
+    @Serializable
+    data class WizardOptionsRequest(val basicInformation: WizardBasicInformation)
+
+    @Serializable
+    data class WizardOptions(
+        val occasions: List<String>,
+        val interests: List<String>,
+        val vibe: List<String>,
+        val focus: List<String>,
+        val mustHave: List<String>,
+        val duration: List<String>,
+    )
+
+    @Serializable
+    data class WizardParameters(
+        val occasions: List<String>,
+        val interests: List<String>,
+        val vibe: List<String>,
+        val focus: List<String>,
+        val mustHave: List<String>,
+        val duration: List<String>,
+        val anythingElse: String,
+    )
+
+    @Serializable
+    data class WizardFollowUpRequest(
+        val interactionId: String,
+        val parameters: WizardParameters,
+    )
+
+    @Serializable
+    data class WizardQuestion(
+        val parameterSelections: List<String>,
+        val question: String,
+        val answers: List<String>,
+    )
+
+    @Serializable
+    data class WizardAnswer(val question: String, val answer: String)
+
+    @Serializable
+    data class WizardItinerariesRequest(
+        val interactionId: String,
+        val answers: List<WizardAnswer>,
+    )
+
+    @Serializable
+    data class WizardCity(
+        val name: String,
+        val searchQuery: String,
+        val startDate: String,
+        val endDate: String,
+        // Only in responses: the place the backend resolved the city to.
+        val place: Place? = null,
+    )
+
+    @Serializable
+    data class WizardItinerary(
+        val name: String,
+        val description: String,
+        val startDate: String,
+        val endDate: String,
+        val cities: List<WizardCity>,
+        val predictedChanges: List<String>,
+    )
+
+    @Serializable
+    data class WizardRefinementRequest(
+        val interactionId: String,
+        val feedback: String,
+        val itinerary: WizardItinerary,
     )
 }

@@ -29,7 +29,6 @@ import travel.vola.android.model.data.WizardBasicInformation
 import travel.vola.android.model.data.WizardCity
 import travel.vola.android.model.data.WizardItinerary
 import travel.vola.android.model.data.WizardParameters
-import travel.vola.android.model.data.WizardStep
 import travel.vola.android.model.repository.GeographyAutoCompleteRepository
 import travel.vola.android.model.repository.TripRepository
 import travel.vola.android.model.repository.WizardRepository
@@ -90,21 +89,11 @@ class TripCreationAssistantViewModel(
     )
 
     // The backend keeps the conversation with the model; each step continues from the previous
-    // step's interaction. Going back and forward again continues from the same one (the backend
-    // allows branching), so a step's id is only replaced by a newer answer to the same step.
+    // step's interaction, so these ids are all the wizard has to carry. Going back and forward
+    // again continues from the same one (the backend allows branching).
     private var optionsInteractionId: String? = null
     private var followUpInteractionId: String? = null
     private var itinerariesInteractionId: String? = null
-
-    // The conversations still open at the backend: the latest interaction of each branch. They
-    // are ended with the wizard (the backend deletes what each one continued).
-    private val openInteractions = mutableSetOf<String>()
-
-    private fun <T> WizardStep<T>.opened(continuedFrom: String?): WizardStep<T> {
-        continuedFrom?.let(openInteractions::remove)
-        openInteractions += interactionId
-        return this
-    }
 
     private suspend fun <T> attempt(step: String, block: suspend () -> T): T? = try {
         block()
@@ -163,7 +152,7 @@ class TripCreationAssistantViewModel(
             groupType = basicInformation.groupType.asGroupType(),
             travelers = basicInformation.travelers ?: 1,
         )
-        val result = attempt("options") { repository.options(info).opened(continuedFrom = null) }
+        val result = attempt("options") { repository.options(info) }
             ?: return null
         optionsInteractionId = result.interactionId
         val options = result.value
@@ -228,7 +217,7 @@ class TripCreationAssistantViewModel(
 
         val continuedFrom = optionsInteractionId ?: return null
         val result = attempt("follow-up") {
-            repository.followUp(continuedFrom, parameters).opened(continuedFrom)
+            repository.followUp(continuedFrom, parameters)
         } ?: return null
         followUpInteractionId = result.interactionId
         val followUpQuestions = result.value
@@ -260,7 +249,7 @@ class TripCreationAssistantViewModel(
             }
         val continuedFrom = followUpInteractionId ?: return null
         val result = attempt("itineraries") {
-            repository.itineraries(continuedFrom, answers).opened(continuedFrom)
+            repository.itineraries(continuedFrom, answers)
         } ?: return null
         itinerariesInteractionId = result.interactionId
         return UiState.HighLevelItineraryOptions(
@@ -293,7 +282,6 @@ class TripCreationAssistantViewModel(
         val continuedFrom = itinerariesInteractionId ?: return state
         val result = attempt("refinement") {
             repository.refine(continuedFrom, refinement, selected.asWizardItinerary())
-                .opened(continuedFrom)
         } ?: return state
         itinerariesInteractionId = result.interactionId
         val refinedItinerary = result.value.asUiItinerary()
@@ -677,8 +665,10 @@ class TripCreationAssistantViewModel(
         find { it.type == type }?.options?.filter { it.isSelected }?.map { it.option }
             ?: emptyList()
 
+    // The last step continued all the earlier ones, so ending it ends the whole conversation.
     override fun onCleared() {
-        repository.end(openInteractions.toList())
+        (itinerariesInteractionId ?: followUpInteractionId ?: optionsInteractionId)
+            ?.let(repository::end)
     }
 
     private fun MutableStateFlow<CompositeState>.update(operation: MutableCompositeState.() -> Unit) {
