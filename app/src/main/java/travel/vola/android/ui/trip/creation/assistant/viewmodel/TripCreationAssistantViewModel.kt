@@ -665,12 +665,6 @@ class TripCreationAssistantViewModel(
         find { it.type == type }?.options?.filter { it.isSelected }?.map { it.option }
             ?: emptyList()
 
-    // The last step continued all the earlier ones, so ending it ends the whole conversation.
-    override fun onCleared() {
-        (itinerariesInteractionId ?: followUpInteractionId ?: optionsInteractionId)
-            ?.let(repository::end)
-    }
-
     private fun MutableStateFlow<CompositeState>.update(operation: MutableCompositeState.() -> Unit) {
         this.value = MutableCompositeState(
             this.value.basicInformation,

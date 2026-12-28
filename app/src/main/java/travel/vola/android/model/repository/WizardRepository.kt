@@ -1,15 +1,9 @@
 package travel.vola.android.model.repository
 
-import android.util.Log
 import io.ktor.client.call.body
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import travel.vola.android.model.data.WizardAnswer
 import travel.vola.android.model.data.WizardBasicInformation
 import travel.vola.android.model.data.WizardItineraries
@@ -20,7 +14,6 @@ import travel.vola.android.model.data.WizardQuestion
 import travel.vola.android.model.data.WizardStep
 import travel.vola.android.model.network.ApiData
 import travel.vola.android.model.network.ApiResponse
-import travel.vola.android.model.network.delete
 import travel.vola.android.model.network.post
 import travel.vola.android.model.network.toApiDataModel
 import travel.vola.android.model.network.toAppDataModel
@@ -32,9 +25,7 @@ class WizardException(message: String) : Exception(message)
  * interaction id, and the next step sends it back instead of anything the model said before.
  * Calls throw WizardException when the backend can't produce a step.
  */
-class WizardRepository(
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-) {
+class WizardRepository {
 
     suspend fun options(info: WizardBasicInformation): WizardStep<WizardOptions> =
         command<_, ApiResponse.WizardOptions>(
@@ -70,21 +61,6 @@ class WizardRepository(
         ApiData.WizardRefinementRequest(interactionId, feedback, itinerary.toApiDataModel()),
     ).toAppDataModel()
 
-    /**
-     * Lets the backend delete this conversation, and the steps it continued, once the wizard is
-     * over. Nobody waits on it and a failure only means it expires on its own, so it doesn't
-     * depend on the screen that asked.
-     */
-    fun end(interactionId: String) {
-        scope.launch {
-            try {
-                delete("/ai/wizard/${interactionId.encodeURLPathPart()}").ensureSucceeded()
-            } catch (e: Exception) {
-                Log.w(TAG, "Could not end wizard interaction $interactionId", e)
-            }
-        }
-    }
-
     private suspend inline fun <reified Request, reified Response> command(
         path: String,
         request: Request,
@@ -95,9 +71,5 @@ class WizardRepository(
             throw WizardException("Request to ${call.request.url.encodedPath} failed with status ${status.value}: ${bodyAsText()}")
         }
         return this
-    }
-
-    private companion object {
-        const val TAG = "WizardRepository"
     }
 }
