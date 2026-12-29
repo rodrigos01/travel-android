@@ -31,13 +31,13 @@ import travel.vola.android.model.data.EntityEvent
 import travel.vola.android.model.data.FlexibleDaySection
 import travel.vola.android.model.data.Flight
 import travel.vola.android.model.data.Identifiable
+import travel.vola.android.model.data.ItineraryEvent
 import travel.vola.android.model.data.Lodging
 import travel.vola.android.model.data.Mapeable
 import travel.vola.android.model.data.Place
 import travel.vola.android.model.data.RestaurantReservation
 import travel.vola.android.model.data.TimedPlace
 import travel.vola.android.model.data.TripEntity
-import travel.vola.android.model.genai.GenAIRepository
 import travel.vola.android.model.repository.TripRepository
 import travel.vola.android.ui.trip.creation.assistant.composable.TripCreationAssistantDestination
 import travel.vola.android.ui.trip.creation.usecase.AddPlanItemActionHandler
@@ -58,7 +58,8 @@ class TripViewModel(
     private val navController: NavController,
     private val useCaseScope: CoroutineScope = createUseCaseScope(),
     private val suggestionsUseCase: SuggestionsUseCase = SuggestionsUseCase(
-        repository = GenAIRepository(),
+        tripId = tripId,
+        repository = repository,
     ),
     private val flexibleSectionUseCase: FlexibleSectionUseCase = FlexibleSectionUseCase(
         tripId = tripId,
@@ -98,24 +99,23 @@ class TripViewModel(
     private val trip = repository.findTripById(tripId)
         .stateIn(viewModelScope, started = SharingStarted.Eagerly, initialValue = null)
 
-    private val suggestions = suggestionsUseCase.state
     private val flexibleSectionItems = flexibleSectionUseCase.flexibleSectionItems
     private val itineraryMapper = ItineraryMapper(
-        createFlexibleSectionState = { section, showDate, backgroundStyle ->
+        createFlexibleSectionState = { section, showDate, backgroundStyle, isSuggestion ->
             flexibleSectionUseCase.createState(
                 section,
                 showDate = showDate,
                 backgroundStyle = backgroundStyle,
-                isGenerated = true, // Flexible items not coming from the use case are generated
+                isGenerated = isSuggestion,
             )
         },
     )
     private val eventsFromTrip = combine(
         trip.filterNotNull(),
         flexibleSectionItems,
-        suggestions,
-    ) { currentTrip, sectionItems, suggestions ->
-        val items = itineraryMapper.map(currentTrip.itinerary, sectionItems, suggestions)
+        suggestionsUseCase.generatingDates,
+    ) { currentTrip, sectionItems, generatingDates ->
+        val items = itineraryMapper.map(currentTrip.itinerary, sectionItems, generatingDates)
         val places =
             (currentTrip.lodgings + currentTrip.places + currentTrip.restaurants + currentTrip.flexibleSections).fold(
                 mapOf<Place, PlaceState>(),
@@ -199,21 +199,13 @@ class TripViewModel(
 
     private val scrollState = MutableStateFlow(ScrollState(0, 0))
 
-    private val itemsGeneratingSuggestions = MutableStateFlow<Set<String>>(emptySet())
     val viewState: StateFlow<ViewState> = combine(
         eventsFromTrip,
         addPlanItemsState,
         scrollState,
-        itemsGeneratingSuggestions,
-    ) { state, addPlanItems, currentScrollState, generating ->
-        val items = state.items.mapIndexed { index, item ->
-            if (item is Identifiable && generating.contains(item.id)) {
-                when (item) {
-                    is TripItemState.DateRangeItemState -> item.copy(isGeneratingPlans = true)
-                    is TripItemState.EmptyDateItemState -> item.copy(isGeneratingPlans = true)
-                    else -> item
-                }
-            } else if (item is TripItemState.Replaceable) {
+    ) { state, addPlanItems, currentScrollState ->
+        val items = state.items.map { item ->
+            if (item is TripItemState.Replaceable) {
                 addPlanItems[item.id]?.let { newItem ->
                     newItem.also { it.original = item }
                 } ?: item
@@ -428,14 +420,13 @@ class TripViewModel(
     }
 
     fun onGeneratePlansTapped(itemId: String) {
-        val tapped = viewState.value.items.find { it is Identifiable && it.id == itemId } ?: return
-        val dates = when (tapped) {
-            is TripItemState.DateRangeItemState -> tapped.getDates()
-            is TripItemState.EmptyDateItemState -> listOf(tapped.timestamp)
-            else -> emptyList()
-        }
+        val empty = trip.value?.itinerary?.events
+            ?.filterIsInstance<ItineraryEvent.EmptyDays>()
+            ?.firstOrNull { it.id == itemId } ?: return
+        val dates = generateSequence(empty.start) { it.plusDays(1) }.takeWhile { it <= empty.end }.toList()
         viewModelScope.launch {
-            val currentTrip = if (trip.value?.preferences == null) {
+            // Suggestions are based on the trip's preferences, so ask for those first.
+            if (trip.value?.preferences == null) {
                 val currentBackStackEntry = navController.currentBackStackEntry ?: return@launch
                 onUpdatePreferencesTapped()
                 val result = currentBackStackEntry.savedStateHandle.getStateFlow(
@@ -449,36 +440,17 @@ class TripViewModel(
                     return@launch
                 }
                 trip.filter { it?.preferences != null }.first()
-            } else {
-                trip.value
-            } ?: return@launch
-            itemsGeneratingSuggestions.value = itemsGeneratingSuggestions.value + itemId
-            suggestionsUseCase.getSuggestions(currentTrip, dates)
-            itemsGeneratingSuggestions.value = itemsGeneratingSuggestions.value - itemId
+            }
+            suggestionsUseCase.generate(dates)
         }
     }
 
     fun onSuggestedSectionDismiss(itemId: String) {
-        suggestionsUseCase.dismissSuggestions(itemId)
+        viewModelScope.launch { suggestionsUseCase.dismiss(itemId) }
     }
 
     fun onSuggestedSectionConfirmed(itemId: String) {
-        val section =
-            suggestionsUseCase.state.value.days.flatMap { it.sections }.find { it.id == itemId }
-                ?: return
-        viewModelScope.launch {
-            repository.saveFlexibleSection(tripId, section)
-            suggestionsUseCase.dismissSuggestions(itemId)
-        }
-    }
-
-    private fun TripItemState.DateRangeItemState.getDates(): List<ZonedDateTime> {
-        val itemIndex = viewState.value.items.indexOf(this)
-        val startDateTime = timestamp
-        val endDateTime = viewState.value.items.getOrNull(itemIndex + 1)?.timestamp ?: startDateTime
-
-        return generateSequence(startDateTime) { it.plusDays(1) }
-            .takeWhile { it.toLocalDate() < endDateTime.toLocalDate() }.toList()
+        viewModelScope.launch { suggestionsUseCase.confirm(itemId) }
     }
 
     /** The entity editing this row edits: that of the event it is, or the timed place that started its leg. */

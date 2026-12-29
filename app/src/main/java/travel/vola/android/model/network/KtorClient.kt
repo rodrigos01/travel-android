@@ -5,11 +5,13 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.call.replaceResponse
 import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.plugin
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -50,6 +52,8 @@ private suspend fun currentIdToken(forceRefresh: Boolean): String? {
 
 @OptIn(ExperimentalSerializationApi::class)
 private val client = HttpClient {
+    // No limits of its own; requests that need longer than the engine allows say so.
+    install(HttpTimeout)
     install(ContentNegotiation) {
         json(
             Json {
@@ -98,6 +102,16 @@ private val client = HttpClient {
 @PublishedApi
 internal const val SERVER_URL = BuildConfig.SERVER_URL
 fun httpClient() = client
+
+private const val MODEL_TIMEOUT_MILLIS = 180_000L
+
+/** For requests the backend answers only once an AI model has: that can take minutes. */
+fun HttpRequestBuilder.awaitModel() {
+    timeout {
+        requestTimeoutMillis = MODEL_TIMEOUT_MILLIS
+        socketTimeoutMillis = MODEL_TIMEOUT_MILLIS
+    }
+}
 
 suspend inline fun <reified T> request(
     path: String,

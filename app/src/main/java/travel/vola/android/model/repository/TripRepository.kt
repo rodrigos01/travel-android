@@ -8,6 +8,7 @@ import travel.vola.android.model.data.RestaurantReservation
 import travel.vola.android.model.data.TimedPlace
 import travel.vola.android.model.data.Trip
 import travel.vola.android.model.data.TripPreferences
+import java.time.LocalDate
 
 interface TripRepository {
     val trips: Flow<List<Trip>>
@@ -45,4 +46,9 @@ interface TripRepository {
     suspend fun deleteRestaurantReservation(tripId: String, restaurantReservationId: String)
 
     suspend fun deleteFlexibleSection(tripId: String, flexibleSectionId: String)
+
+    /** Has the backend suggest places for [dates]; they arrive on the trip. */
+    suspend fun generateSuggestions(tripId: String, dates: List<LocalDate>)
+    suspend fun confirmSuggestion(tripId: String, sectionId: String)
+    suspend fun dismissSuggestion(tripId: String, sectionId: String)
 }

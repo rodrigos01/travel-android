@@ -1,0 +1,199 @@
+{
+  "ownerId": "owner",
+  "flights": [],
+  "lodgings": [
+    {
+      "id": "paris-hotel",
+      "name": "Hotel Paris",
+      "address": "Paris, hotel address",
+      "latitude": 0,
+      "longitude": 0,
+      "city": {
+        "id": "id-paris",
+        "name": "Paris",
+        "address": "Paris, address",
+        "latitude": 0,
+        "longitude": 0,
+        "timeZone": "UTC",
+        "coverImage": null,
+        "externalId": "ext-paris",
+        "source": "test"
+      },
+      "checkIn": "2024-06-03T14:00:00+02:00",
+      "checkout": "2024-06-09T11:00:00+02:00"
+    }
+  ],
+  "places": [],
+  "restaurants": [
+    {
+      "id": "dinner",
+      "time": "2024-06-03T20:00:00+02:00",
+      "place": {
+        "id": "id-septime",
+        "name": "Septime",
+        "address": "Septime, address",
+        "latitude": 0,
+        "longitude": 0,
+        "timeZone": "UTC",
+        "coverImage": null,
+        "externalId": "ext-septime",
+        "source": "test"
+      },
+      "city": {
+        "id": "id-paris",
+        "name": "Paris",
+        "address": "Paris, address",
+        "latitude": 0,
+        "longitude": 0,
+        "timeZone": "UTC",
+        "coverImage": null,
+        "externalId": "ext-paris",
+        "source": "test"
+      }
+    }
+  ],
+  "flexibleSections": [],
+  "suggestedSections": [
+    {
+      "id": "on-a-day",
+      "name": "Day in Paris",
+      "date": "2024-06-03T00:00:00+02:00",
+      "city": {
+        "id": "id-paris",
+        "name": "Paris",
+        "address": "Paris, address",
+        "latitude": 0,
+        "longitude": 0,
+        "timeZone": "UTC",
+        "coverImage": null,
+        "externalId": "ext-paris",
+        "source": "test"
+      },
+      "categories": []
+    },
+    {
+      "id": "in-a-gap",
+      "name": "Day in Paris",
+      "date": "2024-06-06T00:00:00+02:00",
+      "city": {
+        "id": "id-paris",
+        "name": "Paris",
+        "address": "Paris, address",
+        "latitude": 0,
+        "longitude": 0,
+        "timeZone": "UTC",
+        "coverImage": null,
+        "externalId": "ext-paris",
+        "source": "test"
+      },
+      "categories": []
+    }
+  ],
+  "itinerary": {
+    "version": 2,
+    "legs": [
+      {
+        "id": "ext-paris_2024-06-03",
+        "type": "place",
+        "title": "Paris",
+        "startDate": "2024-06-03",
+        "endDate": "2024-06-09",
+        "thumbnailUrl": null,
+        "place": {
+          "id": "id-paris",
+          "name": "Paris",
+          "address": "Paris, address",
+          "latitude": 0,
+          "longitude": 0,
+          "timeZone": "UTC",
+          "coverImage": null,
+          "externalId": "ext-paris",
+          "source": "test"
+        },
+        "entityRef": null,
+        "days": [
+          {
+            "date": "2024-06-03",
+            "events": [
+              {
+                "id": "on-a-day",
+                "type": "suggestedSection",
+                "entityRef": {
+                  "type": "suggestedSection",
+                  "id": "on-a-day"
+                },
+                "timestamp": "2024-06-03T00:00:00+02:00"
+              },
+              {
+                "id": "paris-hotel:checkIn",
+                "type": "lodgingCheckIn",
+                "entityRef": {
+                  "type": "lodging",
+                  "id": "paris-hotel"
+                },
+                "timestamp": "2024-06-03T14:00:00+02:00"
+              },
+              {
+                "id": "dinner",
+                "type": "restaurant",
+                "entityRef": {
+                  "type": "restaurant",
+                  "id": "dinner"
+                },
+                "timestamp": "2024-06-03T20:00:00+02:00"
+              }
+            ]
+          },
+          {
+            "date": "2024-06-04",
+            "events": [
+              {
+                "id": "ext-paris_2024-06-03:2024-06-04:2024-06-05",
+                "type": "emptyDateRange",
+                "endDate": "2024-06-05"
+              }
+            ]
+          },
+          {
+            "date": "2024-06-06",
+            "events": [
+              {
+                "id": "in-a-gap",
+                "type": "suggestedSection",
+                "entityRef": {
+                  "type": "suggestedSection",
+                  "id": "in-a-gap"
+                },
+                "timestamp": "2024-06-06T00:00:00+02:00"
+              }
+            ]
+          },
+          {
+            "date": "2024-06-07",
+            "events": [
+              {
+                "id": "ext-paris_2024-06-03:2024-06-07:2024-06-08",
+                "type": "emptyDateRange",
+                "endDate": "2024-06-08"
+              }
+            ]
+          },
+          {
+            "date": "2024-06-09",
+            "events": [
+              {
+                "id": "paris-hotel:checkOut",
+                "type": "lodgingCheckOut",
+                "entityRef": {
+                  "type": "lodging",
+                  "id": "paris-hotel"
+                },
+                "timestamp": "2024-06-09T11:00:00+02:00"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

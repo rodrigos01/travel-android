@@ -12,9 +12,12 @@ import travel.vola.android.model.data.TimedPlace
 import travel.vola.android.model.data.Trip
 import travel.vola.android.model.data.TripPreferences
 import travel.vola.android.model.network.TripApiData
+import travel.vola.android.model.network.awaitModel
 import travel.vola.android.model.network.delete
+import travel.vola.android.model.network.post
 import travel.vola.android.model.network.put
 import travel.vola.android.model.network.toApiDataModel
+import java.time.LocalDate
 import java.util.UUID
 
 class TripCommandException(message: String) : Exception(message)
@@ -121,6 +124,21 @@ class TripRepositoryImpl(
 
     override suspend fun deleteFlexibleSection(tripId: String, flexibleSectionId: String) {
         deleteCommand("trips/$tripId/flexible-sections/$flexibleSectionId")
+    }
+
+    override suspend fun generateSuggestions(tripId: String, dates: List<LocalDate>) {
+        val path = "trips/$tripId/suggestions"
+        post(path, TripApiData.SuggestionsRequest(dates.map { it.toString() })) { awaitModel() }
+            .ensureCommandSucceeded(path)
+    }
+
+    override suspend fun confirmSuggestion(tripId: String, sectionId: String) {
+        val path = "trips/$tripId/suggestions/$sectionId/confirm"
+        post(path, emptyMap<String, String>()).ensureCommandSucceeded(path)
+    }
+
+    override suspend fun dismissSuggestion(tripId: String, sectionId: String) {
+        deleteCommand("trips/$tripId/suggestions/$sectionId")
     }
 
     private suspend inline fun <reified T> putCommand(path: String, body: T) {

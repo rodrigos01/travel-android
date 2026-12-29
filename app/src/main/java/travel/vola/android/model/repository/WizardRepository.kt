@@ -14,6 +14,7 @@ import travel.vola.android.model.data.WizardQuestion
 import travel.vola.android.model.data.WizardStep
 import travel.vola.android.model.network.ApiData
 import travel.vola.android.model.network.ApiResponse
+import travel.vola.android.model.network.awaitModel
 import travel.vola.android.model.network.post
 import travel.vola.android.model.network.toApiDataModel
 import travel.vola.android.model.network.toAppDataModel
@@ -64,7 +65,7 @@ class WizardRepository {
     private suspend inline fun <reified Request, reified Response> command(
         path: String,
         request: Request,
-    ): Response = post(path, request).ensureSucceeded().body()
+    ): Response = post(path, request) { awaitModel() }.ensureSucceeded().body()
 
     private suspend fun HttpResponse.ensureSucceeded(): HttpResponse {
         if (!status.isSuccess()) {

@@ -28,12 +28,14 @@ fun FirebaseData.Itinerary.toAppDataModel(
     places: List<TimedPlace>,
     restaurants: List<RestaurantReservation>,
     sections: List<FlexibleDaySection>,
+    suggestions: List<FlexibleDaySection> = emptyList(),
 ) = ItineraryParser(
     flights = flights.associateBy(Flight::id),
     lodgings = lodgings.associateBy(Lodging::id),
     places = places.associateBy(TimedPlace::id),
     restaurants = restaurants.associateBy(RestaurantReservation::id),
     sections = sections.associateBy(FlexibleDaySection::id),
+    suggestions = suggestions.associateBy(FlexibleDaySection::id),
 ).parse(this)
 
 private class ItineraryParser(
@@ -42,6 +44,7 @@ private class ItineraryParser(
     private val places: Map<String, TimedPlace>,
     private val restaurants: Map<String, RestaurantReservation>,
     private val sections: Map<String, FlexibleDaySection>,
+    private val suggestions: Map<String, FlexibleDaySection>,
 ) {
 
     fun parse(itinerary: FirebaseData.Itinerary) = Itinerary(itinerary.legs.mapNotNull(::parseLeg))
@@ -96,6 +99,9 @@ private class ItineraryParser(
 
             EventTypes.FLEXIBLE_SECTION -> entity(ref, EntityTypes.FLEXIBLE_SECTION, sections)
                 ?.let { ItineraryEvent.FlexibleSection(id, it) }
+
+            EventTypes.SUGGESTED_SECTION -> entity(ref, EntityTypes.SUGGESTED_SECTION, suggestions)
+                ?.let { ItineraryEvent.SuggestedSection(id, it) }
 
             EventTypes.EMPTY_DAY -> ItineraryEvent.EmptyDays(id, day, day)
             EventTypes.EMPTY_DATE_RANGE -> ItineraryEvent.EmptyDays(

@@ -10,7 +10,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import travel.vola.android.model.PlaceRepository
 import travel.vola.android.model.firebase.FirebaseTripDataSource
-import travel.vola.android.model.genai.GenAIRepository
 import travel.vola.android.model.repository.AuthRepository
 import travel.vola.android.model.repository.CredentialManagerGoogleIdTokenProvider
 import travel.vola.android.model.repository.GoogleIdTokenProvider
@@ -41,10 +40,6 @@ class ViewModelFactoryDependencies(
     }
     val placeRepository: PlaceRepository by lazy {
         PlaceRepository()
-    }
-
-    val genAIRepository: GenAIRepository by lazy {
-        GenAIRepository()
     }
 
     val wizardRepository: WizardRepository by lazy {

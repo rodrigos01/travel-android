@@ -23,6 +23,8 @@ data class Trip(
     val restaurants: List<RestaurantReservation>,
     val flexibleSections: List<FlexibleDaySection>,
     val itinerary: Itinerary? = null,
+    /** Sections the backend has suggested that the user hasn't confirmed or dismissed. */
+    val suggestedSections: List<FlexibleDaySection> = emptyList(),
 )
 
 sealed interface TripEntity : Identifiable
@@ -183,6 +185,3 @@ data class AnsweredQuestion(
     val question: String,
     val answer: String,
 )
-
-data class SuggestionPlaceholder(val timestamp: ZonedDateTime, override val city: Place) :
-    TripEvent, WithCity

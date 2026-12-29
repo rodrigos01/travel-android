@@ -102,12 +102,10 @@ sealed interface ItineraryEvent {
     }
 
     /**
-     * A suggestion the app is showing in the place of an empty day, before the user decides on
-     * it. Never read from the backend.
+     * A section suggested for a day, waiting for the user to confirm or dismiss it. Not yet part
+     * of the trip, so not an [EntityEvent]: there is nothing of the trip's to edit.
      */
-    data class Placeholder(val placeholder: SuggestionPlaceholder) : ItineraryEvent {
-        override val id get() = placeholder.timestamp.toString()
-    }
+    data class SuggestedSection(override val id: String, val section: FlexibleDaySection) : ItineraryEvent
 
     /** Days with nothing planned, [start] to [end] inclusive; one day when they are the same. */
     data class EmptyDays(

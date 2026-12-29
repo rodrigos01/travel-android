@@ -3,7 +3,6 @@ package travel.vola.android.ui.trip.viewmodel
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.Test
 import travel.vola.android.extensions.zonedDateTime
-import travel.vola.android.model.data.SuggestionPlaceholder
 import travel.vola.android.model.data.Trip
 import travel.vola.android.ui.trip.state.TripItemState.DateRangeItemState
 import travel.vola.android.ui.trip.state.TripItemState.EmptyDateItemState
@@ -17,6 +16,7 @@ import travel.vola.android.ui.trip.state.TripItemState.MonthItemState
 import travel.vola.android.ui.trip.state.TripItemState.PlaceItemState
 import travel.vola.android.ui.trip.state.TripItemState.RestaurantReservationItemState
 import travel.vola.android.ui.trip.state.TripItemState.TimedPlaceItemState
+import java.time.LocalDate
 
 class ItineraryMapperTest {
 
@@ -28,7 +28,7 @@ class ItineraryMapperTest {
     private val home = flight("home", porto, "2024-05-14T17:05:00+01:00", newYork, "2024-05-14T20:05:00-04:00")
     private val portoHotel = lodging("hotel", porto, "2024-05-11T13:00:00+01:00", "2024-05-14T11:00:00+01:00")
 
-    private val mapper = ItineraryMapper { section, showDate, backgroundStyle ->
+    private val mapper = ItineraryMapper { section, showDate, backgroundStyle, isSuggestion ->
         FlexibleDaySectionState(
             id = section.id,
             timestamp = section.date,
@@ -40,15 +40,15 @@ class ItineraryMapperTest {
             subtitle = "",
             categories = emptyList(),
             searchResults = emptyList(),
-            isGenerated = true,
+            isGenerated = isSuggestion,
         )
     }
 
     private fun map(
         trip: Trip,
         flexibleSectionItems: List<FlexibleDaySectionState> = emptyList(),
-        suggestions: SuggestionsUseCase.DailyItineraryState? = null,
-    ) = mapper.map(trip.itinerary, flexibleSectionItems, suggestions)
+        generating: List<String> = emptyList(),
+    ) = mapper.map(trip.itinerary, flexibleSectionItems, generating.map(LocalDate::parse).toSet())
 
     /** NYC -> Porto for four nights -> NYC, as the backend lays it out. */
     private fun roundTrip() = trip {
@@ -337,7 +337,7 @@ class ItineraryMapperTest {
 
         assertThat(rows.map { it.name }).containsExactly("My day out", "Day in Porto")
         assertThat(rows.map { it.showDate }).containsExactly(true, true)
-        assertThat(rows.map { it.isGenerated }).containsExactly(false, true)
+        assertThat(rows.map { it.isGenerated }).containsExactly(false, false)
     }
 
     // ---- Empty days ----
@@ -384,148 +384,62 @@ class ItineraryMapperTest {
         }
     }
 
-    private fun placeholderOn(date: String) = SuggestionPlaceholder(zonedDateTime("${date}T00:00:00+01:00"), porto)
-
-    private fun suggestions(
-        placeHolders: List<SuggestionPlaceholder> = emptyList(),
-        days: List<SuggestionsUseCase.SuggestedDay> = emptyList(),
-    ) = SuggestionsUseCase.DailyItineraryState(days, emptyList(), placeHolders)
-
     @Test
-    fun `a suggestion in the middle of a range splits it`() {
-        val items = map(emptyStay, suggestions = suggestions(listOf(placeholderOn("2024-05-15"))))
-
-        assertThat(items.labels()).containsSubsequence(
-            "range 12-14",
-            "placeholder +date SINGLE",
-            "range 16-18",
-        )
-    }
-
-    @Test
-    fun `a suggestion at the edge of a range shortens it`() {
-        val atStart = map(emptyStay, suggestions = suggestions(listOf(placeholderOn("2024-05-12"))))
-        val atEnd = map(emptyStay, suggestions = suggestions(listOf(placeholderOn("2024-05-18"))))
-
-        assertThat(atStart.labels()).containsSubsequence("placeholder +date SINGLE", "range 13-18")
-        assertThat(atEnd.labels()).containsSubsequence("range 12-17", "placeholder +date SINGLE")
-    }
-
-    @Test
-    fun `a range cut down to one day becomes an empty day, and to none disappears`() {
-        val twoDays = trip {
-            leg(porto, "2024-05-11", "2024-05-14") {
-                day("2024-05-11") { checkIn(portoHotel) }
-                emptyRange("2024-05-12", "2024-05-13")
-                day("2024-05-14") { checkOut(portoHotel) }
-            }
-        }
-        val oneDay = trip {
-            leg(porto, "2024-05-11", "2024-05-13") {
-                day("2024-05-11") { checkIn(portoHotel) }
-                emptyDay("2024-05-12")
-                day("2024-05-13") { checkOut(portoHotel) }
-            }
-        }
-
-        val cutDown = map(twoDays, suggestions = suggestions(listOf(placeholderOn("2024-05-12"))))
-        val gone = map(oneDay, suggestions = suggestions(listOf(placeholderOn("2024-05-12"))))
-
-        assertThat(cutDown.labels()).containsSubsequence("placeholder +date SINGLE", "empty 13")
-        assertThat(gone.labels()).noneMatch { it.startsWith("range") || it.startsWith("empty") }
-        assertThat(gone.labels()).contains("placeholder +date SINGLE")
-    }
-
-    @Test
-    fun `several suggestions in one range each take their day`() {
-        val items = map(
-            emptyStay,
-            suggestions = suggestions(listOf(placeholderOn("2024-05-13"), placeholderOn("2024-05-15"))),
-        )
-
-        assertThat(items.labels().filter { it.startsWith("range") || it.startsWith("empty") || it.startsWith("placeholder") })
-            .containsExactly(
-                "empty 12",
-                "placeholder +date SINGLE",
-                "empty 14",
-                "placeholder +date SINGLE",
-                "range 16-18",
-            )
-    }
-
-    @Test
-    fun `the empty rows still start where a plan added there should`() {
-        val items = map(emptyStay, suggestions = suggestions(listOf(placeholderOn("2024-05-15"))))
-
-        val after = items.filterIsInstance<DateRangeItemState>().last()
-        assertThat(after.dayOfMonthStart).isEqualTo("16")
-        assertThat(after.timestamp.toLocalDate().dayOfMonth).isEqualTo(16)
-    }
-
-    @Test
-    fun `a suggestion goes among the day's events by time`() {
+    fun `a suggested section is offered for confirmation, the trip's own are not`() {
+        val suggested = flexibleSection("suggested", porto, "2024-05-11T00:00:00+01:00")
+        val own = flexibleSection("own", porto, "2024-05-12T00:00:00+01:00")
         val trip = trip {
-            leg(porto, "2024-05-11", "2024-05-11") {
-                day("2024-05-11") {
-                    arrival(outbound)
-                    checkIn(portoHotel)
-                }
+            leg(porto, "2024-05-11", "2024-05-12") {
+                day("2024-05-11") { suggestedSection(suggested) }
+                day("2024-05-12") { flexibleSection(own) }
             }
         }
-        val visit = SuggestionsUseCase.TimedPlaceSuggestion(
-            id = "suggested",
-            name = "Ribeira",
-            cityId = "Porto",
-            coverImage = "",
-            reason = "Riverside",
-            startTime = zonedDateTime("2024-05-11T11:00:00+01:00"),
-            endTime = null,
-        )
-        val day = SuggestionsUseCase.SuggestedDay(zonedDateTime("2024-05-11T00:00:00+01:00"), listOf(visit), emptyList())
 
-        val items = map(trip, suggestions = suggestions(days = listOf(day)))
+        val sections = map(trip).filterIsInstance<FlexibleDaySectionState>()
+
+        assertThat(sections.map { it.id to it.isGenerated }).containsExactly("suggested" to true, "own" to false)
+    }
+
+    @Test
+    fun `the empty row holding a day being generated shows it`() {
+        val items = map(emptyStay, generating = listOf("2024-05-15"))
+
+        assertThat(items.filterIsInstance<DateRangeItemState>().single().isGeneratingPlans).isTrue()
+        assertThat(items.labels()).noneMatch { it.startsWith("placeholder") }
+    }
+
+    @Test
+    fun `a day with plans being generated gets a placeholder at its end`() {
+        val items = map(emptyStay, generating = listOf("2024-05-11"))
+
+        assertThat(items.labels()).containsSubsequence("check-in Hotel Porto +date TOP", "placeholder BOTTOM", "range 12-18")
+        assertThat(items.filterIsInstance<DateRangeItemState>().single().isGeneratingPlans).isFalse()
+    }
+
+    @Test
+    fun `a day with no row being generated gets a placeholder where it falls`() {
+        val trip = trip {
+            leg(porto, "2024-05-11", "2024-05-19") {
+                day("2024-05-11") { checkIn(portoHotel) }
+                day("2024-05-19") { checkOut(portoHotel) }
+            }
+        }
+
+        val items = map(trip, generating = listOf("2024-05-13", "2024-05-19", "2024-05-30"))
 
         assertThat(items.labels()).containsSubsequence(
-            "arrival Porto Airport +date TOP",
-            "place-visit Ribeira MIDDLE",
-            "check-in Hotel Porto BOTTOM",
+            "check-in Hotel Porto +date SINGLE",
+            "placeholder +date SINGLE",
+            "check-out Hotel Porto +date TOP",
+            "placeholder BOTTOM",
         )
+        assertThat(items.labels().filter { it.startsWith("placeholder") }).hasSize(2)
     }
 
     @Test
-    fun `a suggested section on an empty day takes its place`() {
-        val section = flexibleSection("suggested-day", porto, "2024-05-15T00:00:00+01:00")
-        val day = SuggestionsUseCase.SuggestedDay(section.date, emptyList(), listOf(section))
+    fun `a travel day being generated has one placeholder`() {
+        val items = map(roundTrip(), generating = listOf("2024-05-14"))
 
-        val items = map(emptyStay, suggestions = suggestions(days = listOf(day)))
-
-        assertThat(items.labels()).containsSubsequence("range 12-14", "section Day in Porto +date SINGLE", "range 16-18")
-    }
-
-    @Test
-    fun `a suggestion for somewhere the trip doesn't go is left out`() {
-        val section = flexibleSection("elsewhere", place("Rome"), "2024-05-15T00:00:00+01:00")
-        val day = SuggestionsUseCase.SuggestedDay(section.date, emptyList(), listOf(section))
-
-        val items = map(emptyStay, suggestions = suggestions(days = listOf(day)))
-
-        assertThat(items.labels()).doesNotContain("section Day in Rome +date SINGLE")
-        assertThat(items.labels()).contains("range 12-18")
-    }
-
-    @Test
-    fun `a suggestion for a date outside the trip is left out`() {
-        val items = map(emptyStay, suggestions = suggestions(listOf(placeholderOn("2024-06-30"))))
-
-        assertThat(items.labels()).doesNotContain("placeholder +date SINGLE")
-    }
-
-    @Test
-    fun `suggestions don't change the itinerary they are laid over`() {
-        val itinerary = emptyStay.itinerary
-
-        map(emptyStay, suggestions = suggestions(listOf(placeholderOn("2024-05-15"))))
-
-        assertThat(emptyStay.itinerary).isEqualTo(itinerary)
+        assertThat(items.labels().filter { it.startsWith("placeholder") }).hasSize(1)
     }
 }

@@ -12,6 +12,10 @@ interface TripApiData {
     // Only the fields the caller sets are included on the wire; the API
     // treats a missing field as "leave this alone" (see TripRepositoryImpl's
     // putCommand callers).
+    /** The dates, as YYYY-MM-DD, to suggest places for. */
+    @Serializable
+    data class SuggestionsRequest(val dates: List<String>)
+
     @Serializable
     data class TripUpdate(
         val name: String? = null,

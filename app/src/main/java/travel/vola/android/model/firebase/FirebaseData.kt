@@ -16,6 +16,7 @@ sealed interface FirebaseData {
         val restaurants: List<RestaurantReservation> = emptyList(),
         val flexibleSections: List<FlexibleDaySection> = emptyList(),
         val itinerary: Itinerary? = null,
+        val suggestedSections: List<FlexibleDaySection> = emptyList(),
     ) : FirebaseData
 
     data class Flight(
@@ -137,6 +138,7 @@ sealed interface FirebaseData {
         const val FLEXIBLE_SECTION = "flexibleSection"
         const val EMPTY_DAY = "emptyDay"
         const val EMPTY_DATE_RANGE = "emptyDateRange"
+        const val SUGGESTED_SECTION = "suggestedSection"
     }
 
     /** The values of [EntityRef.type]. */
@@ -146,6 +148,7 @@ sealed interface FirebaseData {
         const val PLACE = "place"
         const val RESTAURANT = "restaurant"
         const val FLEXIBLE_SECTION = "flexibleSection"
+        const val SUGGESTED_SECTION = "suggestedSection"
     }
 
     data class TripPreferences(
