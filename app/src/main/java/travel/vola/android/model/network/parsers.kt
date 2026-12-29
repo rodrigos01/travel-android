@@ -20,6 +20,15 @@ import travel.vola.android.model.data.SimplePlace
 import travel.vola.android.model.data.TimedPlace
 import travel.vola.android.model.data.TripParameters
 import travel.vola.android.model.data.TripPreferences
+import travel.vola.android.model.data.WizardBasicInformation
+import travel.vola.android.model.data.WizardCity
+import travel.vola.android.model.data.WizardItineraries
+import travel.vola.android.model.data.WizardItinerary
+import travel.vola.android.model.data.WizardOptions
+import travel.vola.android.model.data.WizardParameters
+import travel.vola.android.model.data.WizardQuestion
+import travel.vola.android.model.data.WizardStep
+import java.time.LocalDate
 import java.util.TimeZone
 
 fun ApiData.Airport.toAppDataModel() = Airport(
@@ -183,4 +192,83 @@ fun FlexibleDayItem.toApiDataModel() = TripApiData.FlexibleSectionItem(
     id = id,
     place = place.toApiDataModel(),
     note = note,
+)
+
+fun WizardBasicInformation.toApiDataModel() = ApiData.WizardBasicInformation(
+    groupType = groupType.name,
+    travelers = travelers,
+    destinations = destinations,
+    startDate = startDate.toString(),
+    endDate = endDate.toString(),
+    fixedDates = fixedDates,
+)
+
+fun WizardParameters.toApiDataModel() = ApiData.WizardParameters(
+    occasions = occasions,
+    interests = interests,
+    vibe = vibe,
+    focus = focus,
+    mustHave = mustHave,
+    duration = duration,
+    anythingElse = anythingElse,
+)
+
+fun WizardItinerary.toApiDataModel() = ApiData.WizardItinerary(
+    name = name,
+    description = description,
+    startDate = startDate.toString(),
+    endDate = endDate.toString(),
+    cities = cities.map {
+        ApiData.WizardCity(
+            name = it.name,
+            searchQuery = it.searchQuery,
+            startDate = it.startDate.toString(),
+            endDate = it.endDate.toString(),
+        )
+    },
+    predictedChanges = predictedChanges,
+)
+
+fun ApiData.WizardItinerary.toAppDataModel() = WizardItinerary(
+    name = name,
+    description = description,
+    startDate = LocalDate.parse(startDate),
+    endDate = LocalDate.parse(endDate),
+    cities = cities.map {
+        WizardCity(
+            name = it.name,
+            searchQuery = it.searchQuery,
+            startDate = LocalDate.parse(it.startDate),
+            endDate = LocalDate.parse(it.endDate),
+            place = it.place?.toAppDataModel(),
+        )
+    },
+    predictedChanges = predictedChanges,
+)
+
+fun ApiResponse.WizardOptions.toAppDataModel() = WizardStep(
+    interactionId,
+    WizardOptions(
+        occasions = options.occasions,
+        interests = options.interests,
+        vibe = options.vibe,
+        focus = options.focus,
+        mustHave = options.mustHave,
+        duration = options.duration,
+    ),
+)
+
+fun ApiResponse.WizardFollowUp.toAppDataModel() = WizardStep(
+    interactionId,
+    questions.map { WizardQuestion(it.parameterSelections, it.question, it.answers) },
+)
+
+fun ApiResponse.WizardItineraries.toAppDataModel() = WizardStep(
+    interactionId,
+    WizardItineraries(planningLogic, itineraries.map { it.toAppDataModel() }),
+)
+
+fun ApiResponse.WizardRefinement.toAppDataModel() = WizardStep(
+    interactionId,
+    itinerary.toAppDataModel(),
 )
