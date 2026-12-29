@@ -288,15 +288,10 @@ class FlexibleSectionUseCase(
     }
 
     override fun onGenerateSectionTapped(itemId: String) {
-        val trip = trip.value ?: return
         val data = itemStore.getData(itemId) ?: return
         items[itemId]?.let { itemStore.remove(it) }
         coroutineScope.launch {
-            suggestionsUseCase.getSuggestions(
-                trip,
-                listOf(data.startDateTime),
-                addPlaceHolders = true,
-            )
+            suggestionsUseCase.generate(listOf(data.startDateTime.toLocalDate()))
         }
     }
 

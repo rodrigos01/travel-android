@@ -9,7 +9,7 @@ import travel.vola.android.ui.trip.state.TripItemState.FlexibleDaySectionState
 /** The whole way from a document the backend wrote to the rows on the screen. */
 class ItineraryMapperBackendTest {
 
-    private val mapper = ItineraryMapper { section, showDate, backgroundStyle ->
+    private val mapper = ItineraryMapper { section, showDate, backgroundStyle, isSuggestion ->
         FlexibleDaySectionState(
             id = section.id,
             timestamp = section.date,
@@ -21,6 +21,7 @@ class ItineraryMapperBackendTest {
             subtitle = "",
             categories = emptyList(),
             searchResults = emptyList(),
+            isGenerated = isSuggestion,
         )
     }
 
@@ -91,5 +92,12 @@ class ItineraryMapperBackendTest {
             val ids = rows(name).mapNotNull { (it as? Identifiable)?.id }
             assertThat(ids).doesNotHaveDuplicates()
         }
+    }
+
+    @Test
+    fun `suggested sections are read and offered for confirmation`() {
+        val sections = rows("suggestions").filterIsInstance<FlexibleDaySectionState>()
+
+        assertThat(sections.map { it.id to it.isGenerated }).containsExactly("on-a-day" to true, "in-a-gap" to true)
     }
 }

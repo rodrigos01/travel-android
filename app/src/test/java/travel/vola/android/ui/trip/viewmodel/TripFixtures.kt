@@ -133,6 +133,10 @@ class DayBuilder(private val trip: TripBuilder) {
         events += ItineraryEvent.FlexibleSection(section.id, section)
     }
 
+    fun suggestedSection(section: FlexibleDaySection) {
+        events += ItineraryEvent.SuggestedSection(section.id, section)
+    }
+
     fun emptyDay(date: String) {
         events += ItineraryEvent.EmptyDays("empty_$date", LocalDate.parse(date), LocalDate.parse(date))
     }

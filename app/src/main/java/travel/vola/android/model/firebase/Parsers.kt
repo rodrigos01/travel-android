@@ -27,6 +27,7 @@ fun FirebaseData.Trip.toAppDataModel(): Trip {
     val appPlaces = places.map { it.toAppDataModel() }
     val appRestaurants = restaurants.map { it.toAppDataModel() }
     val appSections = flexibleSections.map { it.toAppDataModel() }
+    val appSuggestions = suggestedSections.map { it.toAppDataModel() }
     val image =
         coverImage ?: appLodgings.firstOrNull()?.city?.coverImage
             ?: appFlights.firstOrNull()?.segments?.firstOrNull()?.airportTo?.city?.coverImage
@@ -42,11 +43,12 @@ fun FirebaseData.Trip.toAppDataModel(): Trip {
         places = appPlaces,
         restaurants = appRestaurants,
         flexibleSections = appSections,
+        suggestedSections = appSuggestions,
         // Derived data: one the app can't read is the same as none, and must
         // not take the trip's real contents down with it.
         itinerary = itinerary?.let {
             runCatching {
-                it.toAppDataModel(appFlights, appLodgings, appPlaces, appRestaurants, appSections)
+                it.toAppDataModel(appFlights, appLodgings, appPlaces, appRestaurants, appSections, appSuggestions)
             }.getOrNull()
         },
     )

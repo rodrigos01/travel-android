@@ -28,6 +28,7 @@ import travel.vola.android.ui.trip.state.TripItemState.EmptyDateItemState
 import travel.vola.android.ui.trip.state.TripItemState.HotelCheckInItemState
 import travel.vola.android.ui.trip.state.TripItemState.HotelCheckOutItemState
 import travel.vola.android.ui.trip.state.TripItemState.PlaceItemState
+import java.time.LocalDate
 
 class TripViewModelTest {
 
@@ -44,7 +45,7 @@ class TripViewModelTest {
         on { items } doReturn addPlanItems
     }
     private val suggestionsUseCase: SuggestionsUseCase = mock {
-        on { state } doReturn MutableStateFlow(SuggestionsUseCase.DailyItineraryState(emptyList(), emptyList()))
+        on { generatingDates } doReturn MutableStateFlow(emptySet())
     }
     private val flexibleSectionUseCase: FlexibleSectionUseCase = mock {
         on { flexibleSectionItems } doReturn MutableStateFlow(emptyList())
@@ -308,5 +309,14 @@ class TripViewModelTest {
                 addPlanItems.value = mapOf(id to addPlanItem)
             }
         }
+    }
+
+    @Test
+    fun `generating plans for empty days asks for each of them`() {
+        tripFlow.value = twoCities().copy(preferences = mock())
+
+        subject.onGeneratePlansTapped("empty_2024-05-12_2024-05-18")
+
+        verifyBlocking(suggestionsUseCase) { generate((12..18).map { LocalDate.of(2024, 5, it) }) }
     }
 }
