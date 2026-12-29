@@ -82,7 +82,7 @@ android {
             buildConfigField(
                 "String",
                 "SERVER_URL",
-                "\"https://travel-api-master-rlbhlyi7ja-uc.a.run.app\"",
+                "\"https://travel-api-staging-rlbhlyi7ja-uc.a.run.app\"",
             )
         }
         create("local") {
